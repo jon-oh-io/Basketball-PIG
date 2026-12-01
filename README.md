@@ -1,38 +1,26 @@
 # Office Basketball PIG Tracker
 
-A static tracker for the office PIG game, hosted on GitHub Pages. No server, no database: all game data lives in `pig-games.js`.
+A tracker for the office PIG game. The page is hosted on GitHub Pages; games and players live in Supabase
+(project **office-pig** ## Logging games and players
+Use the "Add a game" and "Add a player" forms on the page. Saves are instant for everyone; other people's games
+show up when they reload or come back to the tab.
 
-## Adding a player
-Use the "Add a player" form on the page (with a token saved, it commits for you), or open `pig-players.js`,
-add the name in quotes followed by a comma just above `// NEW PLAYERS ABOVE THIS LINE`, and commit:
+- **Winner finished with:** how many letters the winner had when the game ended (none = clean sweep, P, or P-I).
+- **Beat:** everyone else who played. Games with 3+ players count as a win over each loser in head-to-heads.
 
-```js
-  "Sarah",
-```
+## Fixing a mistake
+The page can only add, not edit or delete (so nobody can wipe the log). To fix or remove a game or player, open the
+office-pig project in Supabase → Table Editor → `games` or `players`, and edit or delete the row there.
 
-## Adding a game
+## How it's set up
+- `schema.sql` is the full database setup: tables, the rules (row level security) and the starting player list.
+- The page talks to Supabase with the project's **publishable** key, which is designed to be public. The database
+  rules are what protect the data: anyone can read and insert; inserts are checked (known players only, winner not
+  among the losers, letters 0–2, no future dates); updates and deletes are blocked.
+- Free-tier Supabase projects pause after a week with no activity. If the page says it can't load games,
+  restore the project from the Supabase dashboard.
 
-**Option 1: edit the file (always works)**
-Open `pig-games.js`, add a line above `// NEW GAMES ABOVE THIS LINE`, and commit.
-Add games in the order they're played: games on the same day are ordered by their position in the file,
-which is what streaks and Hot hand use.
-
-```js
-  { date: "2026-12-01", winner: "Jon", letters: 1, losers: ["Josh", "Jimmy"] },
-```
-
-- `letters`: how many letters the winner had when the game ended (0 = clean sweep, 1 = P, 2 = P-I).
-- `losers`: everyone else who played. Games with 3+ players count as a win over each loser in head-to-heads.
-
-**Option 2: from the web page**
-Fill in the "Add a game" form. Without a token, the page shows you the exact line to paste into `pig-games.js`.
-With a token saved (see below), it commits the line for you and the site updates in about a minute.
-
-### Optional: one-click saving
-1. GitHub → Settings → Developer settings → Fine-grained tokens → Generate new token.
-2. Repository access: **Only this repository**. Permissions: **Contents → Read and write**.
-3. On the page, open "Save straight to GitHub", paste the token, click **Save token**.
-The token is kept in that browser's local storage only (separate from the foosball page's token), and is used for both games and players.
+local storage only (separate from the foosball page's token), and is used for both games and players.
 
 ## What's on the page
 - **Top stats:** longest win streak (marked Active if still running), Clean sweeps (most wins without a letter),

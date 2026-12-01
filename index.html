@@ -139,6 +139,7 @@
   <p class="rules">Make a shot and everyone has to match it. Miss a match, take a letter. Spell P-I-G and you're out. ·
     <a href="https://jon-oh-io.github.io/Foosball-Matches/">Office foosball →</a></p>
 
+  <div class="card" id="loadErr" hidden style="border:2px solid #dc2626"></div>
   <div class="stats" id="stats"></div>
 
   <div class="card">
@@ -181,15 +182,6 @@
     </form>
     <div id="pmsg"></div>
 
-    <details>
-      <summary>Save straight to GitHub from this page (optional)</summary>
-      <p>Paste a fine-grained GitHub token with <b>Contents: Read and write</b> on this repo only.
-         It's stored in this browser only and is only used for this repo. Without a token,
-         the page shows you the line to paste into the file by hand.</p>
-      <input type="password" id="tok" placeholder="github_pat_...">
-      <p><button type="button" class="link" id="saveTok">Save token</button> ·
-         <button type="button" class="link" id="clearTok">Clear token</button> <span id="tokState"></span></p>
-    </details>
   </div>
 
   <div class="card">
@@ -200,41 +192,37 @@
 </main>
 
 <script>
-// Load fresh copies every time (GitHub Pages caches files for ~10 minutes)
-document.write('<script src="pig-players.js?v=' + Date.now() + '"><\/script>');
-document.write('<script src="pig-games.js?v=' + Date.now() + '"><\/script>');
-</script>
-<script>
-const problems = [];
-if (typeof PIG_PLAYERS === 'undefined') { problems.push('pig-players.js'); window.PIG_PLAYERS = []; }
-if (typeof PIG_GAMES === 'undefined') { problems.push('pig-games.js'); window.PIG_GAMES = []; }
-if (problems.length) {
-  document.querySelector('main').insertAdjacentHTML('afterbegin',
-    `<div class="card" style="border:2px solid #dc2626"><b>${problems.join(' and ')} has a typo.</b> ` +
-    'Usually a missing comma, quote or bracket at the end of a line. Fix it on GitHub and reload.</div>');
-}
-</script>
-<script>
-// Repo the page commits to (when a token is saved). Auto-detected on GitHub Pages.
-const REPO = (() => {
-  const h = location.hostname, p = location.pathname.split('/').filter(Boolean);
-  if (h.endsWith('.github.io')) return { owner: h.split('.')[0], name: p[0] || h };
-  return { owner: 'YOUR_GITHUB_USERNAME', name: 'Basketball-PIG' };
-})();
+// Data lives in Supabase (project "office-pig"). The publishable key is meant to be public:
+// database rules let anyone read and add games and players, but not edit or delete them.
+const DB = { url: 'https://bmptofdesoepsdcntymk.supabase.co/rest/v1', key: 'sb_publishable_slnQqGDmn5aHeWQBdDniSQ_hpqgQ6Hj' };
+let PIG_PLAYERS = [], PIG_GAMES = [];
 
+async function db(path, opts = {}) {
+  const res = await fetch(`${DB.url}/${path}`, { ...opts, cache: 'no-store',
+    headers: { apikey: DB.key, 'Content-Type': 'application/json', ...(opts.headers || {}) } });
+  if (!res.ok) { const e = new Error(`HTTP ${res.status}`); e.status = res.status; throw e; }
+  return res.status === 204 ? null : res.json();
+}
+async function loadData() {
+  const [players, games] = await Promise.all([
+    db('players?select=name&order=created_at.asc,name.asc'),
+    db('games?select=id,played_on,winner,letters,losers&order=played_on.asc,id.asc'),
+  ]);
+  PIG_PLAYERS = players.map(p => p.name);
+  PIG_GAMES = games.map(g => ({ id: g.id, date: g.played_on, winner: g.winner, letters: g.letters, losers: g.losers }));
+}
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmt = (n, d = 1) => Number.isFinite(n) ? n.toFixed(d) : '–';
 const pct = (a, b) => b ? Math.round(a / b * 100) + '%' : '–';
 const fmtDate = s => new Date(s + 'T12:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
-const store = { get: k => { try { return localStorage.getItem(k); } catch { return null; } },
-                set: (k, v) => { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch {} } };
 const LETTERS = ['Clean', 'P', 'P-I'];
 const ltr = n => `<span class="ltr${n ? '' : ' clean'}">${LETTERS[n] ?? '–'}</span>`;
 
-// Everyone in pig-players.js, plus anyone who appears in a game but isn't listed
+// Everyone on the player list, plus anyone who appears in a game but isn't listed
 const allPlayers = () => [...new Set([...PIG_PLAYERS, ...PIG_GAMES.flatMap(g => [g.winner, ...g.losers])])];
-const sorted = () => [...PIG_GAMES].sort((x, y) => x.date.localeCompare(y.date));
+// Order played: by date, then by when it was logged (games added on the page but not yet saved sort last)
+const sorted = () => [...PIG_GAMES].sort((x, y) => x.date.localeCompare(y.date) || (x.id ?? 1e15) - (y.id ?? 1e15));
 const inGame = (g, who) => g.winner === who || g.losers.includes(who);
 
 // A game seen from one player's side: { date, won, letters, opps, game }
@@ -305,7 +293,7 @@ function topRivalry(gs) {
 }
 
 // ---------- Top stats ----------
-// Games are in the order played: by date, then by line order in pig-games.js for the same day.
+// Games are in the order played: by date, then by the order they were logged.
 const HOT_GAMES = 10;     // Hot hand: record over each player's last this-many games
 const names = a => a.map(esc).join(' &amp; ');
 
@@ -466,68 +454,30 @@ function syncLosers() {
 
 function renderAll() { renderStats(); renderBoard(); renderH2H(); renderRecent(); }
 
-// ---------- Saving to GitHub ----------
-const FILES = {
-  games:   { file: 'pig-games.js', marker: '  // NEW GAMES ABOVE THIS LINE',
-             // every game line ends in "}," so a hand edit can't break the file
-             fix: s => s.replace(/\}[ \t]*\n(\s*(\{|\/\/ NEW GAMES))/g, '},\n$1') },
-  players: { file: 'pig-players.js', marker: '  // NEW PLAYERS ABOVE THIS LINE',
-             // every name line ends in ","
-             fix: s => s.replace(/"[ \t]*\n(\s*("|\/\/ NEW PLAYERS))/g, '",\n$1') },
-};
-const gameLine = g => `  { date: "${g.date}", winner: ${JSON.stringify(g.winner)}, letters: ${g.letters}, losers: [${g.losers.map(x => JSON.stringify(x)).join(', ')}] },`;
-const playerLine = name => `  ${JSON.stringify(name)},`;
-
-async function commitLine(kind, line, message, token) {
-  const { file, marker, fix } = FILES[kind];
-  const api = `https://api.github.com/repos/${REPO.owner}/${REPO.name}/contents/${file}`;
-  const headers = { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json' };
-  const cur = await fetch(api, { headers, cache: 'no-store' });
-  if (!cur.ok) throw new Error(`Couldn't read ${file} (HTTP ${cur.status})`);
-  const { sha, content } = await cur.json();
-  let text = decodeURIComponent(escape(atob(content.replace(/\n/g, ''))));
-  // No marker line yet? Put one just before the closing ];
-  if (!text.includes(marker)) {
-    const i = text.lastIndexOf('];');
-    if (i < 0) throw new Error(`Couldn't find the end of the list in ${file}`);
-    text = text.slice(0, i).replace(/\s*$/, '\n') + marker + '\n' + text.slice(i);
-  }
-  const updated = fix(text).replace(marker, line + '\n' + marker);
-  const res = await fetch(api, { method: 'PUT', headers, body: JSON.stringify({
-    message, content: btoa(unescape(encodeURIComponent(updated))), sha }) });
-  if (!res.ok) throw new Error(`Commit failed (HTTP ${res.status})`);
-}
-
-// Save to GitHub if there's a token; otherwise show the line to paste by hand
-async function save(kind, line, message, msgEl, what) {
-  const { file, marker } = FILES[kind];
-  const token = store.get('pig_gh_token');
-  if (!token) {
-    msgEl.innerHTML = `${what} on this page only. To keep it, paste this line into <code>${file}</code>
-      just above <code>${marker.trim()}</code> and commit:<pre>${esc(line)}</pre>`;
-    return;
-  }
-  msgEl.textContent = 'Saving to GitHub…';
-  try {
-    await commitLine(kind, line, message, token);
-    msgEl.textContent = 'Saved and committed. The live site updates in about a minute.';
-  } catch (err) { msgEl.innerHTML = `${esc(err.message)}. Add it by hand instead:<pre>${esc(line)}</pre>`; }
-}
-
 // ---------- Add a game ----------
 $('w').onchange = syncLosers;
 $('add').addEventListener('submit', async e => {
   e.preventDefault();
   const g = { date: $('d').value, winner: $('w').value, letters: +$('lt').value,
               losers: [...document.querySelectorAll('#losers input:checked')].map(i => i.value) };
+  if (!g.winner) { $('msg').textContent = 'Pick the winner.'; return; }
   if (!g.losers.length) { $('msg').textContent = 'Tick at least one player the winner beat.'; return; }
-  PIG_GAMES.push(g);
-  setMatchup(g.winner, g.losers[0], false);
-  renderAll();
-  document.querySelectorAll('#losers input').forEach(i => i.checked = false);
-  $('lt').value = '0';
-  await save('games', gameLine(g), `Add PIG game ${g.date}: ${g.winner} (${LETTERS[g.letters]}) beat ${g.losers.join(', ')}`,
-             $('msg'), 'Added');
+  const btn = e.submitter || $('add').querySelector('button'); btn.disabled = true;
+  $('msg').textContent = 'Saving…';
+  try {
+    const [row] = await db('games', { method: 'POST', headers: { Prefer: 'return=representation' },
+      body: JSON.stringify({ played_on: g.date, winner: g.winner, letters: g.letters, losers: g.losers }) });
+    PIG_GAMES.push({ ...g, id: row.id });
+    setMatchup(g.winner, g.losers[0], false);
+    renderAll();
+    document.querySelectorAll('#losers input').forEach(i => i.checked = false);
+    $('lt').value = '0';
+    $('msg').textContent = `Saved: ${g.winner} beat ${g.losers.join(', ')}.`;
+  } catch (err) {
+    $('msg').textContent = err.status === 401 || err.status === 403 || err.status === 400
+      ? "Couldn't save that game. Check the date isn't in the future and every player is on the list."
+      : `Couldn't save the game (${err.message}). Check your connection and try again.`;
+  } finally { btn.disabled = false; }
 });
 
 // ---------- Add a player ----------
@@ -538,6 +488,13 @@ $('addPlayer').addEventListener('submit', async e => {
   if (name.length > 30) { $('pmsg').textContent = 'Keep names to 30 characters or fewer.'; return; }
   const taken = allPlayers().find(p => p.toLowerCase() === name.toLowerCase());
   if (taken) { $('pmsg').textContent = `${taken} is already on the list.`; return; }
+  $('pmsg').textContent = 'Saving…';
+  try {
+    await db('players', { method: 'POST', body: JSON.stringify({ name }) });
+  } catch (err) {
+    if (err.status !== 409) { $('pmsg').textContent = `Couldn't add ${name} (${err.message}). Try again.`; return; }
+    // 409: someone else just added them; fall through and show them
+  }
   PIG_PLAYERS.push(name);
   const keep = ['pa', 'pb', 'w'].map(id => $(id).value);
   fillSelects();
@@ -545,19 +502,11 @@ $('addPlayer').addEventListener('submit', async e => {
   fillLosers();
   renderAll();
   $('newName').value = '';
-  await save('players', playerLine(name), `Add PIG player ${name}`, $('pmsg'), `${name} added`);
+  $('pmsg').textContent = `${name} added.`;
 });
 
-const tokState = () => $('tokState').textContent = store.get('pig_gh_token') ? '(token saved)' : '(no token)';
-$('saveTok').onclick = () => { store.set('pig_gh_token', $('tok').value.trim()); $('tok').value = ''; tokState(); };
-$('clearTok').onclick = () => { store.set('pig_gh_token', null); tokState(); };
-
 // ---------- Start ----------
-$('d').value = new Date().toLocaleDateString('en-CA');
-fillSelects();
-fillLosers();
-$('pa').onchange = $('pb').onchange = () => setMatchup($('pa').value, $('pb').value, false);
-{
+function pickMatchup() {
   // Start from the link (#Jon-vs-Jimmy) if there is one, otherwise the most-played rivalry
   const players = allPlayers();
   const fromHash = decodeURIComponent(location.hash.slice(1)).split('-vs-');
@@ -569,8 +518,26 @@ $('pa').onchange = $('pb').onchange = () => setMatchup($('pa').value, $('pb').va
   }
   if (A && B) { $('pa').value = A; $('pb').value = B; }
 }
-tokState();
-renderAll();
+function refreshUI(first) {
+  const keep = ['pa', 'pb', 'w'].map(id => $(id).value);
+  fillSelects(); fillLosers();
+  if (first) pickMatchup(); else ['pa', 'pb', 'w'].forEach((id, i) => { if (keep[i]) $(id).value = keep[i]; });
+  syncLosers();
+  renderAll();
+}
+async function refresh(first) {
+  try { await loadData(); $('loadErr').hidden = true; refreshUI(first); }
+  catch (err) {
+    $('loadErr').hidden = false;
+    $('loadErr').textContent = `Couldn't load games (${err.message}). Reload the page to try again.`;
+    if (first) refreshUI(true);
+  }
+}
+$('d').value = new Date().toLocaleDateString('en-CA');
+$('pa').onchange = $('pb').onchange = () => setMatchup($('pa').value, $('pb').value, false);
+// Pick up games other people logged when you come back to the tab
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(false); });
+refresh(true);
 </script>
 </body>
 </html>
