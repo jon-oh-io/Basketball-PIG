@@ -1,0 +1,576 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Office PIG</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --card: #fff; --text: #1b1f24; --muted: #667085; --line: #e4e7ec;
+    --a: #2563eb; --b: #dc2626; --accent: #111827; --gold: #b7791f; --hover: #f1f5f9; --chip: #fff7ed;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #0f1115; --card: #181b21; --text: #e8eaed; --muted: #9aa1ab; --line: #2a2f37;
+            --a: #60a5fa; --b: #f87171; --accent: #e8eaed; --gold: #f6c453; --hover: #20242c; --chip: #2a2118; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #c48549; color: var(--text);
+         font: 15px/1.5 system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+  #court { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -1; }
+  @media (prefers-color-scheme: dark) { body { background: #5e3d20; } #court { filter: brightness(.5); } }
+  main { max-width: 900px; margin: 0 auto; padding: 32px 16px 64px; }
+  h1 { margin: 0 0 4px; font-size: 30px; }
+  h1, .sub { color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.55); }
+  .sub { margin: 0; opacity: .95; }
+  .rules { margin: 2px 0 24px; font-size: 12px; color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.55); }
+  .rules a { color: #fff; opacity: .9; }
+  .rules a:hover { opacity: 1; }
+  h2 { font-size: 17px; margin: 0 0 12px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 20px;
+          margin-bottom: 16px; box-shadow: 0 4px 14px rgba(0,0,0,.25); }
+  .a { color: var(--a); } .b { color: var(--b); }
+  .scroll { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th, td { padding: 8px 6px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+  th:first-child, td:first-child, .l { text-align: left; }
+  td.wrap { white-space: normal; }
+  th { color: var(--muted); font-weight: 500; font-size: 13px; }
+  #board tbody tr[data-p] { cursor: pointer; }
+  #board tbody tr[data-p]:hover { background: var(--hover); }
+  #board tr.prov td { color: var(--muted); }
+  #board tr.divider td { text-align: left; color: var(--muted); font-size: 12px; font-weight: 600;
+                         text-transform: uppercase; letter-spacing: .04em; padding-top: 16px; }
+  .rank { color: var(--muted); width: 28px; }
+  .crown { color: var(--gold); }
+  .win { font-weight: 700; }
+  .hint { color: var(--muted); font-size: 13px; margin: 8px 0 0; }
+  .pick { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 16px; }
+  .pick select { flex: 1; min-width: 120px; }
+  .score { display: flex; justify-content: space-between; align-items: center; text-align: center; }
+  .score .big { font-size: 56px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+  .score .name { font-weight: 600; margin-top: 6px; }
+  .score .mid { color: var(--muted); font-size: 13px; }
+  .bar { display: flex; height: 8px; border-radius: 4px; overflow: hidden; margin: 16px 0 20px; background: var(--line); }
+  .bar div { height: 100%; }
+  h3 { font-size: 14px; margin: 20px 0 6px; color: var(--muted); font-weight: 600; }
+  .empty { color: var(--muted); text-align: center; padding: 16px 0; }
+  form#add { display: grid; grid-template-columns: 1fr 1.3fr 1fr; gap: 10px; align-items: end; }
+  form#add .losers { grid-column: 1 / -1; }
+  form#add button { justify-self: start; }
+  label { font-size: 13px; color: var(--muted); display: block; }
+  input, select { width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px;
+          background: var(--bg); color: var(--text); font: inherit; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+  .chips label { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border: 1px solid var(--line);
+                 border-radius: 999px; background: var(--bg); color: var(--text); font-size: 14px; cursor: pointer; user-select: none; }
+  .chips input { width: auto; margin: 0; accent-color: #ea580c; }
+  .chips label:has(input:checked) { background: var(--chip); border-color: #ea580c; }
+  .chips label.off { opacity: .4; cursor: not-allowed; }
+  button { padding: 9px 16px; border: 0; border-radius: 8px; background: var(--accent); color: var(--bg);
+           font: inherit; font-weight: 600; cursor: pointer; }
+  button.link { background: none; color: var(--muted); padding: 0; font-weight: 400; text-decoration: underline; }
+  #msg, #pmsg { margin-top: 12px; font-size: 14px; }
+  h2.sep { margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--line); }
+  form.row { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: end; max-width: 420px; }
+  pre { background: var(--bg); border: 1px solid var(--line); padding: 10px; border-radius: 8px; overflow-x: auto; }
+  details { margin-top: 12px; color: var(--muted); font-size: 13px; }
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 16px; }
+  .stat { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px;
+          box-shadow: 0 4px 14px rgba(0,0,0,.25); min-width: 0; }
+  .stat[data-a] { cursor: pointer; } .stat[data-a]:hover { background: var(--hover); }
+  .stat .lbl { color: var(--muted); font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+  .stat .val { font-size: 26px; font-weight: 800; line-height: 1.2; margin-top: 4px; font-variant-numeric: tabular-nums; }
+  .stat .who { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .stat .note { color: var(--muted); font-size: 12px; }
+  .live { color: var(--gold); font-weight: 700; }
+  .ltr { font-weight: 700; letter-spacing: .06em; }
+  .ltr.clean { color: #16a34a; }
+  button.more { display: block; width: 100%; margin-top: 10px; padding: 8px; background: var(--bg);
+                color: var(--muted); border: 1px solid var(--line); font-weight: 500; font-size: 13px; }
+  button.more:hover { color: var(--text); background: var(--hover); }
+  @media (max-width: 640px) {
+    form#add { grid-template-columns: 1fr 1fr; }
+    form#add .date { grid-column: 1 / -1; }
+    form#add button { justify-self: stretch; grid-column: 1 / -1; }
+    form.row { max-width: none; }
+    .score .big { font-size: 44px; }
+    .stats { grid-template-columns: 1fr 1fr; }
+  }
+</style>
+</head>
+<body>
+<svg id="court" viewBox="-30 -30 1000 560" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+  <defs>
+    <pattern id="planks" width="64" height="240" patternUnits="userSpaceOnUse">
+      <rect width="16" height="240" fill="#c98b52"/><rect x="16" width="16" height="240" fill="#c08048"/>
+      <rect x="32" width="16" height="240" fill="#cc9058"/><rect x="48" width="16" height="240" fill="#c3864c"/>
+      <g stroke="rgba(90,50,20,.18)" stroke-width="1">
+        <line x1="16" y1="0" x2="16" y2="240"/><line x1="32" y1="0" x2="32" y2="240"/>
+        <line x1="48" y1="0" x2="48" y2="240"/><line x1="64" y1="0" x2="64" y2="240"/>
+        <line x1="0" y1="60" x2="16" y2="60"/><line x1="16" y1="170" x2="32" y2="170"/>
+        <line x1="32" y1="20" x2="48" y2="20"/><line x1="48" y1="120" x2="64" y2="120"/>
+      </g>
+    </pattern>
+  </defs>
+  <rect x="-30" y="-30" width="1000" height="560" fill="url(#planks)"/>
+  <g fill="rgba(180,70,30,.35)">
+    <rect x="0" y="190" width="190" height="120"/><rect x="750" y="190" width="190" height="120"/>
+    <circle cx="470" cy="250" r="60"/>
+  </g>
+  <g fill="none" stroke="rgba(255,255,255,.85)" stroke-width="4">
+    <rect x="0" y="0" width="940" height="500"/>
+    <line x1="470" y1="0" x2="470" y2="500"/>
+    <circle cx="470" cy="250" r="60"/>
+    <rect x="0" y="190" width="190" height="120"/><rect x="750" y="190" width="190" height="120"/>
+    <circle cx="190" cy="250" r="60"/><circle cx="750" cy="250" r="60"/>
+    <path d="M0 30 L140 30 A237.5 237.5 0 0 1 140 470 L0 470"/>
+    <path d="M940 30 L800 30 A237.5 237.5 0 0 0 800 470 L940 470"/>
+  </g>
+  <g fill="none" stroke-width="4">
+    <line x1="40" y1="220" x2="40" y2="280" stroke="rgba(255,255,255,.9)"/>
+    <line x1="900" y1="220" x2="900" y2="280" stroke="rgba(255,255,255,.9)"/>
+    <circle cx="52" cy="250" r="9" stroke="#ea580c"/><circle cx="888" cy="250" r="9" stroke="#ea580c"/>
+  </g>
+</svg>
+
+<main>
+  <h1>Office PIG</h1>
+  <p class="sub" id="summary"></p>
+  <p class="rules">Make a shot and everyone has to match it. Miss a match, take a letter. Spell P-I-G and you're out. ·
+    <a href="https://jon-oh-io.github.io/Foosball-Matches/">Office foosball →</a></p>
+
+  <div class="stats" id="stats"></div>
+
+  <div class="card">
+    <h2>Leaderboard</h2>
+    <div class="scroll"><table id="board"></table></div>
+    <p class="hint">Ranked by win % once you've played 5 games. Sweeps are wins without a letter; comebacks are wins on P-I.
+      Click a player to see their head-to-heads.</p>
+  </div>
+
+  <div class="card" id="h2h">
+    <h2>Head-to-head</h2>
+    <div class="pick">
+      <select id="pa" aria-label="Player A"></select>
+      <span>vs</span>
+      <select id="pb" aria-label="Player B"></select>
+    </div>
+    <div id="h2hBody"></div>
+  </div>
+
+  <div class="card">
+    <h2>Add a game</h2>
+    <form id="add">
+      <div class="date"><label for="d">Date</label><input type="date" id="d" required></div>
+      <div><label for="w">Winner</label><select id="w" required></select></div>
+      <div><label for="lt">Winner finished with</label>
+        <select id="lt" required>
+          <option value="0">No letters (sweep)</option>
+          <option value="1">P</option>
+          <option value="2">P-I</option>
+        </select></div>
+      <div class="losers"><label>Beat (everyone else who played)</label><div class="chips" id="losers"></div></div>
+      <button type="submit">Add</button>
+    </form>
+    <div id="msg"></div>
+
+    <h2 class="sep">Add a player</h2>
+    <form id="addPlayer" class="row">
+      <div><label for="newName">Name</label><input id="newName" maxlength="30" autocomplete="off" placeholder="e.g. Sarah" required></div>
+      <button type="submit">Add player</button>
+    </form>
+    <div id="pmsg"></div>
+
+    <details>
+      <summary>Save straight to GitHub from this page (optional)</summary>
+      <p>Paste a fine-grained GitHub token with <b>Contents: Read and write</b> on this repo only.
+         It's stored in this browser only and is only used for this repo. Without a token,
+         the page shows you the line to paste into the file by hand.</p>
+      <input type="password" id="tok" placeholder="github_pat_...">
+      <p><button type="button" class="link" id="saveTok">Save token</button> ·
+         <button type="button" class="link" id="clearTok">Clear token</button> <span id="tokState"></span></p>
+    </details>
+  </div>
+
+  <div class="card">
+    <h2>Recent games</h2>
+    <div class="scroll"><table id="recent"></table></div>
+    <div id="recentMore"></div>
+  </div>
+</main>
+
+<script>
+// Load fresh copies every time (GitHub Pages caches files for ~10 minutes)
+document.write('<script src="pig-players.js?v=' + Date.now() + '"><\/script>');
+document.write('<script src="pig-games.js?v=' + Date.now() + '"><\/script>');
+</script>
+<script>
+const problems = [];
+if (typeof PIG_PLAYERS === 'undefined') { problems.push('pig-players.js'); window.PIG_PLAYERS = []; }
+if (typeof PIG_GAMES === 'undefined') { problems.push('pig-games.js'); window.PIG_GAMES = []; }
+if (problems.length) {
+  document.querySelector('main').insertAdjacentHTML('afterbegin',
+    `<div class="card" style="border:2px solid #dc2626"><b>${problems.join(' and ')} has a typo.</b> ` +
+    'Usually a missing comma, quote or bracket at the end of a line. Fix it on GitHub and reload.</div>');
+}
+</script>
+<script>
+// Repo the page commits to (when a token is saved). Auto-detected on GitHub Pages.
+const REPO = (() => {
+  const h = location.hostname, p = location.pathname.split('/').filter(Boolean);
+  if (h.endsWith('.github.io')) return { owner: h.split('.')[0], name: p[0] || h };
+  return { owner: 'YOUR_GITHUB_USERNAME', name: 'Basketball-PIG' };
+})();
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmt = (n, d = 1) => Number.isFinite(n) ? n.toFixed(d) : '–';
+const pct = (a, b) => b ? Math.round(a / b * 100) + '%' : '–';
+const fmtDate = s => new Date(s + 'T12:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+const store = { get: k => { try { return localStorage.getItem(k); } catch { return null; } },
+                set: (k, v) => { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch {} } };
+const LETTERS = ['Clean', 'P', 'P-I'];
+const ltr = n => `<span class="ltr${n ? '' : ' clean'}">${LETTERS[n] ?? '–'}</span>`;
+
+// Everyone in pig-players.js, plus anyone who appears in a game but isn't listed
+const allPlayers = () => [...new Set([...PIG_PLAYERS, ...PIG_GAMES.flatMap(g => [g.winner, ...g.losers])])];
+const sorted = () => [...PIG_GAMES].sort((x, y) => x.date.localeCompare(y.date));
+const inGame = (g, who) => g.winner === who || g.losers.includes(who);
+
+// A game seen from one player's side: { date, won, letters, opps, game }
+const view = (g, who) => ({ date: g.date, won: g.winner === who, letters: g.letters, game: g,
+  opps: g.winner === who ? g.losers : [g.winner, ...g.losers.filter(x => x !== who)] });
+
+function streakOf(games) {
+  if (!games.length) return '–';
+  const last = games[games.length - 1].won;
+  let c = 0;
+  for (let i = games.length - 1; i >= 0 && games[i].won === last; i--) c++;
+  return (last ? 'W' : 'L') + c;
+}
+
+function playerStats(who, gs = sorted()) {
+  const g = gs.filter(x => inGame(x, who)).map(x => view(x, who));
+  const wins = g.filter(x => x.won);
+  return { who, n: g.length, w: wins.length, l: g.length - wins.length,
+           sweeps: wins.filter(x => x.letters === 0).length, comebacks: wins.filter(x => x.letters === 2).length,
+           streak: streakOf(g), games: g };
+}
+
+// ---------- Leaderboard ----------
+// Players need this many games to get a rank; everyone else is listed below as provisional.
+const MIN_GAMES = 5;
+
+function renderBoard() {
+  const gs = sorted();
+  const rows = allPlayers().map(p => playerStats(p, gs))
+    .sort((x, y) => (y.n ? y.w / y.n : -1) - (x.n ? x.w / x.n : -1) || y.w - x.w || y.sweeps - x.sweeps);
+  const ranked = rows.filter(r => r.n >= MIN_GAMES), provisional = rows.filter(r => r.n < MIN_GAMES);
+  $('summary').textContent = `${gs.length} game${gs.length === 1 ? '' : 's'} · ${allPlayers().length} players`;
+  const row = (r, rank) => `<tr data-p="${esc(r.who)}"${rank ? '' : ' class="prov"'}>
+      <td class="rank">${rank || ''}</td>
+      <td class="l"><b>${esc(r.who)}</b>${rank === 1 ? ' <span class="crown" title="Top of the table">♛</span>' : ''}</td>
+      <td>${r.n}</td><td>${r.w}</td><td>${r.l}</td><td>${pct(r.w, r.n)}</td>
+      <td>${r.sweeps}</td><td>${r.comebacks}</td><td>${r.streak}</td>
+    </tr>`;
+  $('board').innerHTML = `<thead><tr><th>#</th><th class="l">Player</th><th>GP</th><th>W</th><th>L</th><th>Win %</th>
+      <th>Sweeps</th><th>Comebacks</th><th>Streak</th></tr></thead><tbody>` +
+    (ranked.length ? '' : `<tr class="divider"><td colspan="9">Nobody has played ${MIN_GAMES} games yet.</td></tr>`) +
+    ranked.map((r, i) => row(r, i + 1)).join('') +
+    (provisional.length
+      ? `<tr class="divider"><td colspan="9">Provisional · fewer than ${MIN_GAMES} games</td></tr>` +
+        provisional.map(r => row(r, 0)).join('')
+      : '') + '</tbody>';
+  $('board').querySelectorAll('tbody tr[data-p]').forEach(tr => tr.onclick = () => {
+    const p = tr.dataset.p;
+    // Pair them with their most-played opponent
+    const opp = Object.entries(playerStats(p).games.flatMap(g => g.opps).reduce((c, o) => (c[o] = (c[o] || 0) + 1, c), {}))
+      .sort((x, y) => y[1] - x[1])[0]?.[0] || allPlayers().find(x => x !== p);
+    setMatchup(p, opp, true);
+  });
+}
+
+// ---------- Rivalries ----------
+// A head-to-head result is any game both played where one of them won.
+const h2hGames = (A, B, gs = sorted()) =>
+  gs.filter(g => (g.winner === A && g.losers.includes(B)) || (g.winner === B && g.losers.includes(A)));
+
+function topRivalry(gs) {
+  const pairs = {};
+  gs.forEach((g, i) => g.losers.forEach(l => {
+    const k = JSON.stringify([g.winner, l].sort());
+    (pairs[k] ||= { k, n: 0, last: 0 }).n++; pairs[k].last = i;
+  }));
+  return Object.values(pairs).sort((x, y) => y.n - x.n || y.last - x.last)[0];
+}
+
+// ---------- Top stats ----------
+// Games are in the order played: by date, then by line order in pig-games.js for the same day.
+const HOT_GAMES = 10;     // Hot hand: record over each player's last this-many games
+const names = a => a.map(esc).join(' &amp; ');
+
+function renderStats() {
+  const gs = sorted();
+  const stats = allPlayers().map(p => playerStats(p, gs)).filter(s => s.n);
+  const card = (lbl, val, who, note, pair) =>
+    `<div class="stat"${pair ? ` data-a="${esc(pair[0])}" data-b="${esc(pair[1])}"` : ''}>
+       <div class="lbl">${lbl}</div><div class="val">${val}</div>
+       <div class="who">${who}</div><div class="note">${note}</div></div>`;
+  const none = lbl => card(lbl, '–', '&nbsp;', 'Not enough games yet');
+  const out = [];
+
+  // Longest win streak (all-time). Co-holders share the record.
+  let rec = { n: 0, runs: [] };
+  for (const s of stats) {
+    let c = 0, start;
+    s.games.forEach((g, i) => {
+      if (g.won) { if (!c++) start = g.date; } else c = 0;
+      const live = i === s.games.length - 1;
+      if (g.won && (live || !s.games[i + 1].won)) {           // end of a run
+        if (c > rec.n) rec = { n: c, runs: [] };
+        if (c === rec.n) rec.runs.push({ who: s.who, start, end: g.date, live });
+      }
+    });
+  }
+  if (rec.n) {
+    const r = rec.runs.length === 1 ? rec.runs[0] : null;
+    const range = r && (r.start === r.end ? fmtDate(r.start) : `${fmtDate(r.start)} – ${fmtDate(r.end)}`);
+    out.push(card('Longest win streak', rec.n, names(rec.runs.map(x => x.who)),
+      r ? (r.live ? `<span class="live">Active</span> · since ${fmtDate(r.start)}` : range)
+        : rec.runs.some(x => x.live) ? `<span class="live">Shared record, still active</span>` : 'Shared record'));
+  } else out.push(none('Longest win streak'));
+
+  // Most clean sweeps (wins without a letter)
+  const sw = stats.filter(s => s.sweeps).sort((x, y) => y.sweeps - x.sweeps);
+  if (sw.length) {
+    const t = sw[0], tied = sw.filter(s => s.sweeps === t.sweeps);
+    out.push(card('Clean sweeps', t.sweeps, names(tied.map(s => s.who)), 'Wins without taking a letter'));
+  } else out.push(none('Clean sweeps'));
+
+  // Most-played rivalry
+  const top = topRivalry(gs);
+  if (top) {
+    let [A, B] = JSON.parse(top.k);
+    const aW = h2hGames(A, B, gs).filter(g => g.winner === A).length, bW = top.n - aW;
+    if (bW > aW) [A, B] = [B, A];                                  // whoever leads goes first
+    out.push(card('Top rivalry', `${Math.max(aW, bW)}–${Math.min(aW, bW)}`, `${esc(A)} vs ${esc(B)}`,
+      `${top.n} games · tap for head-to-head`, [A, B]));
+  } else out.push(none('Top rivalry'));
+
+  // Hot hand: best record over last HOT_GAMES games (tiebreak: sweeps in those games)
+  const hot = stats.filter(s => s.n >= HOT_GAMES).map(s => { const g = s.games.slice(-HOT_GAMES);
+      return { who: s.who, w: g.filter(x => x.won).length, sw: g.filter(x => x.won && x.letters === 0).length }; })
+    .sort((x, y) => y.w - x.w || y.sw - x.sw);
+  if (hot.length) {
+    const t = hot[0], tied = hot.filter(h => h.w === t.w && h.sw === t.sw);
+    out.push(card('Hot hand', `${t.w}–${HOT_GAMES - t.w}`, names(tied.map(h => h.who)),
+      `Last ${HOT_GAMES} games · ${t.sw} sweep${t.sw === 1 ? '' : 's'}`));
+  } else out.push(none('Hot hand'));
+
+  $('stats').innerHTML = out.join('');
+  $('stats').querySelectorAll('.stat[data-a]').forEach(el => el.onclick = () => setMatchup(el.dataset.a, el.dataset.b, true));
+}
+
+// ---------- Head-to-head ----------
+function renderH2H() {
+  const A = $('pa').value, B = $('pb').value;
+  if (!A || !B || A === B) { $('h2hBody').innerHTML = '<p class="empty">Pick two different players.</p>'; return; }
+  const gs = h2hGames(A, B), n = gs.length;
+  if (!n) { $('h2hBody').innerHTML = `<p class="empty">Neither ${esc(A)} nor ${esc(B)} has won a game against the other yet.</p>`; return; }
+  const aWins = gs.filter(g => g.winner === A), bWins = gs.filter(g => g.winner === B);
+  const aW = aWins.length, bW = bWins.length;
+  const cnt = (ws, k) => ws.filter(g => g.letters === k).length;
+  const avgL = ws => ws.length ? fmt(ws.reduce((s, g) => s + g.letters, 0) / ws.length) : '–';
+  let streak;
+  { const last = gs[n - 1].winner; let c = 0;
+    for (let i = n - 1; i >= 0 && gs[i].winner === last; i--) c++;
+    streak = `<span class="${last === A ? 'a' : 'b'}">${esc(last)} W${c}</span>`; }
+  const rows = [
+    ['Win %', pct(aW, n), pct(bW, n)],
+    ['Clean sweeps', cnt(aWins, 0), cnt(bWins, 0)],
+    ['Comebacks (won on P-I)', cnt(aWins, 2), cnt(bWins, 2)],
+    ['Avg letters when winning', avgL(aWins), avgL(bWins)],
+  ];
+  const others = g => [g.winner, ...g.losers].filter(x => x !== A && x !== B);
+  $('h2hBody').innerHTML = `
+    <div class="score">
+      <div><div class="big a">${aW}</div><div class="name">${esc(A)}</div></div>
+      <div class="mid">${n} game${n === 1 ? '' : 's'}<br>current streak: ${streak}</div>
+      <div><div class="big b">${bW}</div><div class="name">${esc(B)}</div></div>
+    </div>
+    <div class="bar"><div style="width:${aW / n * 100}%;background:var(--a)"></div><div style="width:${bW / n * 100}%;background:var(--b)"></div></div>
+    <table><tr><th></th><th class="a">${esc(A)}</th><th class="b">${esc(B)}</th></tr>
+      ${rows.map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('')}</table>
+    <h3>Game history</h3>
+    <div class="scroll"><table><tr><th>Date</th><th class="l">Winner</th><th>Finished with</th><th class="l">Also playing</th></tr>
+      ${shown('h2h', gs.slice().reverse()).map(g => `<tr><td>${fmtDate(g.date)}</td>
+        <td class="l win ${g.winner === A ? 'a' : 'b'}">${esc(g.winner)}</td><td>${ltr(g.letters)}</td>
+        <td class="l wrap">${others(g).map(esc).join(', ') || '–'}</td></tr>`).join('')}</table></div>
+    ${moreBtn('h2h', n)}`;
+  wireMore('h2h', renderH2H);
+}
+
+// ---------- Short game lists ----------
+// Game lists show the most recent SHOW_GAMES, with a toggle to see every game.
+const SHOW_GAMES = 5;
+const expanded = { h2h: false, recent: false };
+const shown = (key, list) => expanded[key] ? list : list.slice(0, SHOW_GAMES);
+const moreBtn = (key, total) => total > SHOW_GAMES
+  ? `<button type="button" class="more" data-more="${key}" aria-expanded="${expanded[key]}">${
+      expanded[key] ? 'Show fewer ▴' : `Show all ${total} games ▾`}</button>` : '';
+function wireMore(key, rerender) {
+  const b = document.querySelector(`[data-more="${key}"]`);
+  if (b) b.onclick = () => { expanded[key] = !expanded[key]; rerender(); };
+}
+
+function setMatchup(A, B, scroll) {
+  if (A !== $('pa').value || B !== $('pb').value) expanded.h2h = false;   // new matchup starts collapsed
+  $('pa').value = A; $('pb').value = B;
+  try { history.replaceState(null, '', '#' + encodeURIComponent(A) + '-vs-' + encodeURIComponent(B)); } catch {}
+  renderH2H();
+  if (scroll) $('h2h').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+// ---------- Recent games ----------
+function renderRecent() {
+  const all = sorted().reverse(), gs = shown('recent', all);
+  $('recentMore').innerHTML = moreBtn('recent', all.length);
+  wireMore('recent', renderRecent);
+  $('recent').innerHTML = gs.length
+    ? '<tr><th>Date</th><th class="l">Winner</th><th>Finished with</th><th class="l">Beat</th></tr>' +
+      gs.map(g => `<tr><td>${fmtDate(g.date)}</td><td class="l win">${esc(g.winner)}</td><td>${ltr(g.letters)}</td>
+        <td class="l wrap">${g.losers.map(esc).join(', ')}</td></tr>`).join('')
+    : '<tr><td class="empty">No games yet. Log the first one above.</td></tr>';
+}
+
+// ---------- Dropdowns and player chips ----------
+function fillSelects() {
+  const opts = allPlayers().map(p => `<option value="${esc(p)}">${esc(p)}</option>`).join('');
+  for (const id of ['pa', 'pb']) $(id).innerHTML = opts;
+  $('w').innerHTML = '<option value="">Choose…</option>' + opts;
+}
+function fillLosers() {
+  const keep = new Set([...document.querySelectorAll('#losers input:checked')].map(i => i.value));
+  $('losers').innerHTML = allPlayers().map(p =>
+    `<label><input type="checkbox" value="${esc(p)}"${keep.has(p) ? ' checked' : ''}> ${esc(p)}</label>`).join('');
+  syncLosers();
+}
+// The winner can't also be a loser
+function syncLosers() {
+  document.querySelectorAll('#losers input').forEach(i => {
+    const off = i.value === $('w').value;
+    if (off) i.checked = false;
+    i.disabled = off; i.parentElement.classList.toggle('off', off);
+  });
+}
+
+function renderAll() { renderStats(); renderBoard(); renderH2H(); renderRecent(); }
+
+// ---------- Saving to GitHub ----------
+const FILES = {
+  games:   { file: 'pig-games.js', marker: '  // NEW GAMES ABOVE THIS LINE',
+             // every game line ends in "}," so a hand edit can't break the file
+             fix: s => s.replace(/\}[ \t]*\n(\s*(\{|\/\/ NEW GAMES))/g, '},\n$1') },
+  players: { file: 'pig-players.js', marker: '  // NEW PLAYERS ABOVE THIS LINE',
+             // every name line ends in ","
+             fix: s => s.replace(/"[ \t]*\n(\s*("|\/\/ NEW PLAYERS))/g, '",\n$1') },
+};
+const gameLine = g => `  { date: "${g.date}", winner: ${JSON.stringify(g.winner)}, letters: ${g.letters}, losers: [${g.losers.map(x => JSON.stringify(x)).join(', ')}] },`;
+const playerLine = name => `  ${JSON.stringify(name)},`;
+
+async function commitLine(kind, line, message, token) {
+  const { file, marker, fix } = FILES[kind];
+  const api = `https://api.github.com/repos/${REPO.owner}/${REPO.name}/contents/${file}`;
+  const headers = { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json' };
+  const cur = await fetch(api, { headers, cache: 'no-store' });
+  if (!cur.ok) throw new Error(`Couldn't read ${file} (HTTP ${cur.status})`);
+  const { sha, content } = await cur.json();
+  let text = decodeURIComponent(escape(atob(content.replace(/\n/g, ''))));
+  // No marker line yet? Put one just before the closing ];
+  if (!text.includes(marker)) {
+    const i = text.lastIndexOf('];');
+    if (i < 0) throw new Error(`Couldn't find the end of the list in ${file}`);
+    text = text.slice(0, i).replace(/\s*$/, '\n') + marker + '\n' + text.slice(i);
+  }
+  const updated = fix(text).replace(marker, line + '\n' + marker);
+  const res = await fetch(api, { method: 'PUT', headers, body: JSON.stringify({
+    message, content: btoa(unescape(encodeURIComponent(updated))), sha }) });
+  if (!res.ok) throw new Error(`Commit failed (HTTP ${res.status})`);
+}
+
+// Save to GitHub if there's a token; otherwise show the line to paste by hand
+async function save(kind, line, message, msgEl, what) {
+  const { file, marker } = FILES[kind];
+  const token = store.get('gh_token');
+  if (!token) {
+    msgEl.innerHTML = `${what} on this page only. To keep it, paste this line into <code>${file}</code>
+      just above <code>${marker.trim()}</code> and commit:<pre>${esc(line)}</pre>`;
+    return;
+  }
+  msgEl.textContent = 'Saving to GitHub…';
+  try {
+    await commitLine(kind, line, message, token);
+    msgEl.textContent = 'Saved and committed. The live site updates in about a minute.';
+  } catch (err) { msgEl.innerHTML = `${esc(err.message)}. Add it by hand instead:<pre>${esc(line)}</pre>`; }
+}
+
+// ---------- Add a game ----------
+$('w').onchange = syncLosers;
+$('add').addEventListener('submit', async e => {
+  e.preventDefault();
+  const g = { date: $('d').value, winner: $('w').value, letters: +$('lt').value,
+              losers: [...document.querySelectorAll('#losers input:checked')].map(i => i.value) };
+  if (!g.losers.length) { $('msg').textContent = 'Tick at least one player the winner beat.'; return; }
+  PIG_GAMES.push(g);
+  setMatchup(g.winner, g.losers[0], false);
+  renderAll();
+  document.querySelectorAll('#losers input').forEach(i => i.checked = false);
+  $('lt').value = '0';
+  await save('games', gameLine(g), `Add PIG game ${g.date}: ${g.winner} (${LETTERS[g.letters]}) beat ${g.losers.join(', ')}`,
+             $('msg'), 'Added');
+});
+
+// ---------- Add a player ----------
+$('addPlayer').addEventListener('submit', async e => {
+  e.preventDefault();
+  const name = $('newName').value.trim().replace(/\s+/g, ' ');
+  if (!name) return;
+  if (name.length > 30) { $('pmsg').textContent = 'Keep names to 30 characters or fewer.'; return; }
+  const taken = allPlayers().find(p => p.toLowerCase() === name.toLowerCase());
+  if (taken) { $('pmsg').textContent = `${taken} is already on the list.`; return; }
+  PIG_PLAYERS.push(name);
+  const keep = ['pa', 'pb', 'w'].map(id => $(id).value);
+  fillSelects();
+  ['pa', 'pb', 'w'].forEach((id, i) => $(id).value = keep[i]);
+  fillLosers();
+  renderAll();
+  $('newName').value = '';
+  await save('players', playerLine(name), `Add PIG player ${name}`, $('pmsg'), `${name} added`);
+});
+
+const tokState = () => $('tokState').textContent = store.get('gh_token') ? '(token saved)' : '(no token)';
+$('saveTok').onclick = () => { store.set('gh_token', $('tok').value.trim()); $('tok').value = ''; tokState(); };
+$('clearTok').onclick = () => { store.set('gh_token', null); tokState(); };
+
+// ---------- Start ----------
+$('d').value = new Date().toLocaleDateString('en-CA');
+fillSelects();
+fillLosers();
+$('pa').onchange = $('pb').onchange = () => setMatchup($('pa').value, $('pb').value, false);
+{
+  // Start from the link (#Jon-vs-Jimmy) if there is one, otherwise the most-played rivalry
+  const players = allPlayers();
+  const fromHash = decodeURIComponent(location.hash.slice(1)).split('-vs-');
+  let A, B;
+  if (fromHash.length === 2 && players.includes(fromHash[0]) && players.includes(fromHash[1])) [A, B] = fromHash;
+  else {
+    const top = topRivalry(sorted());
+    [A, B] = top ? JSON.parse(top.k) : [players[0], players[1]];
+  }
+  if (A && B) { $('pa').value = A; $('pb').value = B; }
+}
+tokState();
+renderAll();
+</script>
+</body>
+</html>
