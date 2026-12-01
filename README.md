@@ -1,7 +1,9 @@
 # Office Basketball PIG Tracker
 
 A tracker for the office PIG game. The page is hosted on GitHub Pages; games and players live in Supabase
-(project **office-pig** ## Logging games and players
+(project **office-pig** in the jon-oh-io hobby org). Anyone with the link can log games and add players: no token or sign-in.
+
+## Logging games and players
 Use the "Add a game" and "Add a player" forms on the page. Saves are instant for everyone; other people's games
 show up when they reload or come back to the tab.
 
@@ -19,8 +21,6 @@ office-pig project in Supabase → Table Editor → `games` or `players`, and ed
   among the losers, letters 0–2, no future dates); updates and deletes are blocked.
 - Free-tier Supabase projects pause after a week with no activity. If the page says it can't load games,
   restore the project from the Supabase dashboard.
-
-local storage only (separate from the foosball page's token), and is used for both games and players.
 
 ## What's on the page
 - **Top stats:** longest win streak (marked Active if still running), Clean sweeps (most wins without a letter),
