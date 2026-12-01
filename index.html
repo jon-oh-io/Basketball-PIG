@@ -501,7 +501,7 @@ async function commitLine(kind, line, message, token) {
 // Save to GitHub if there's a token; otherwise show the line to paste by hand
 async function save(kind, line, message, msgEl, what) {
   const { file, marker } = FILES[kind];
-  const token = store.get('gh_token');
+  const token = store.get('pig_gh_token');
   if (!token) {
     msgEl.innerHTML = `${what} on this page only. To keep it, paste this line into <code>${file}</code>
       just above <code>${marker.trim()}</code> and commit:<pre>${esc(line)}</pre>`;
@@ -548,9 +548,9 @@ $('addPlayer').addEventListener('submit', async e => {
   await save('players', playerLine(name), `Add PIG player ${name}`, $('pmsg'), `${name} added`);
 });
 
-const tokState = () => $('tokState').textContent = store.get('gh_token') ? '(token saved)' : '(no token)';
-$('saveTok').onclick = () => { store.set('gh_token', $('tok').value.trim()); $('tok').value = ''; tokState(); };
-$('clearTok').onclick = () => { store.set('gh_token', null); tokState(); };
+const tokState = () => $('tokState').textContent = store.get('pig_gh_token') ? '(token saved)' : '(no token)';
+$('saveTok').onclick = () => { store.set('pig_gh_token', $('tok').value.trim()); $('tok').value = ''; tokState(); };
+$('clearTok').onclick = () => { store.set('pig_gh_token', null); tokState(); };
 
 // ---------- Start ----------
 $('d').value = new Date().toLocaleDateString('en-CA');

@@ -32,7 +32,7 @@ With a token saved (see below), it commits the line for you and the site updates
 1. GitHub → Settings → Developer settings → Fine-grained tokens → Generate new token.
 2. Repository access: **Only this repository**. Permissions: **Contents → Read and write**.
 3. On the page, open "Save straight to GitHub", paste the token, click **Save token**.
-The token is kept in that browser's local storage only, and is used for both games and players.
+The token is kept in that browser's local storage only (separate from the foosball page's token), and is used for both games and players.
 
 ## What's on the page
 - **Top stats:** longest win streak (marked Active if still running), Clean sweeps (most wins without a letter),
