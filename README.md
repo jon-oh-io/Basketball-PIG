@@ -13,7 +13,7 @@ The page can only add, not edit or delete (so nobody can wipe the log). To fix o
 office-pig project in Supabase → Table Editor → `games` or `players`, and edit or delete the row there.
 
 ## How it's set up
-- `schema.sql` is the full database setup: tables, the rules (row level security) and the starting player list.
+- `schema.sql` is the full database setup: tables and the rules (row level security). The player list starts empty: add players from the page.
 - The page talks to Supabase with the project's **publishable** key, which is designed to be public. The database
   rules are what protect the data: anyone can read and insert; inserts are checked (known players only, winner not
   among the losers, letters 0–2, no future dates); updates and deletes are blocked.

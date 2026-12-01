@@ -33,7 +33,3 @@ create policy "anyone can add games" on public.games for insert to anon, authent
   );
 
 grant select, insert on public.players, public.games to anon, authenticated;
-
-insert into public.players (name) values
-  ('Jon'), ('Jimmy'), ('Josh'), ('Cole'), ('Austin'), ('Creed'),
-  ('Charlie'), ('Ron'), ('Lucas'), ('Drew'), ('Kyle'), ('Landen');

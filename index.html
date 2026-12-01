@@ -440,7 +440,8 @@ function fillSelects() {
 function fillLosers() {
   const keep = new Set([...document.querySelectorAll('#losers input:checked')].map(i => i.value));
   $('losers').innerHTML = allPlayers().map(p =>
-    `<label><input type="checkbox" value="${esc(p)}"${keep.has(p) ? ' checked' : ''}> ${esc(p)}</label>`).join('');
+    `<label><input type="checkbox" value="${esc(p)}"${keep.has(p) ? ' checked' : ''}> ${esc(p)}</label>`).join('')
+    || '<span class="hint" style="margin:0">No players yet. Add them under "Add a player" below.</span>';
   syncLosers();
 }
 // The winner can't also be a loser
