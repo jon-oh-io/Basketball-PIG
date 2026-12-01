@@ -201,7 +201,8 @@ async function db(path, opts = {}) {
   const res = await fetch(`${DB.url}/${path}`, { ...opts, cache: 'no-store',
     headers: { apikey: DB.key, 'Content-Type': 'application/json', ...(opts.headers || {}) } });
   if (!res.ok) { const e = new Error(`HTTP ${res.status}`); e.status = res.status; throw e; }
-  return res.status === 204 ? null : res.json();
+  const text = await res.text();          // inserts without return=representation come back empty
+  return text ? JSON.parse(text) : null;
 }
 async function loadData() {
   const [players, games] = await Promise.all([
